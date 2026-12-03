@@ -211,7 +211,7 @@ h1,h2,h3,h4{font-weight:800}
 <p class="cow-delivery-hint">← Vuốt ngang để xem thêm ngày →</p>
 <div class="cow-delivery-selected" id="deliveryNote" aria-live="polite"></div>
 </section>
-<div class="warn">Lưu ý: Website hiện chưa kết nối hệ thống nhận đơn hoặc thanh toán. Thông tin bạn điền mới là bản xem trước, chưa được gửi đến COWS.</div>
+<div class="warn">Đơn hàng sẽ được gửi đến COWS sau khi hệ thống Google Sheets được kết nối. Website chưa nhận thanh toán trực tuyến; COWS sẽ xác nhận đơn qua email/điện thoại.</div>
 <form id="form" novalidate>
 <label for="f1">Họ tên</label><input id="f1" required placeholder=" " autocomplete="name">
 <label for="f2">Số điện thoại</label><input id="f2" required type="tel" pattern="[0-9+ ]{9,14}" placeholder=" " autocomplete="tel">
@@ -223,13 +223,14 @@ h1,h2,h3,h4{font-weight:800}
 <div class="tot"><span>Tổng cộng</span><span id="coTot"></span></div>
 <button class="btn" style="width:100%;margin-top:10px">Xem lại đơn hàng</button></form></aside>
 <aside class="drawer" id="done" aria-label="Tóm tắt đơn hàng"><button class="x" data-close aria-label="Close">×</button><h2 class="d">Tóm tắt đơn hàng</h2>
-<div class="warn">Đây là bản xem trước thôi nhé. Đơn hàng chưa được gửi đi vì COWS chưa kết nối hệ thống nhận đơn.</div><div id="doneBody"></div><button class="btn" data-close>Quay lại cửa hàng</button></aside>
+<div class="warn">Đơn hàng được ghi nhận khi hệ thống đã kết nối và hiển thị thông báo xác nhận.</div><div id="doneBody"></div><button class="btn" data-close>Quay lại cửa hàng</button></aside>
 <div id="toast" role="status"></div>
 
 <script>
 
 /* Delivery date: earliest is two calendar days after today's date in Vietnam */
 const VN_TZ="Asia/Ho_Chi_Minh";
+const ORDER_ENDPOINT=""; // Paste the deployed Apps Script Web App URL here.
 const weekdayVi=["Chủ nhật","Thứ Hai","Thứ Ba","Thứ Tư","Thứ Năm","Thứ Sáu","Thứ Bảy"];
 const weekdayShort=["CN","T2","T3","T4","T5","T6","T7"];
 let selectedDeliveryDate="";
@@ -267,11 +268,9 @@ function deliveryDateText(){const d=dateFromKey(selectedDeliveryDate);return wee
 
 
 const PRODUCTS=[
-{id:"p1",name:"Original Cold Brew",flavor:"Hương vị: [placeholder]",size:"[placeholder] ml",price:0,desc:"Mô tả ngắn: [placeholder]"},
-{id:"p2",name:"Flavor 2 (đặt tên)",flavor:"Hương vị: [placeholder]",size:"[placeholder] ml",price:0,desc:"Mô tả ngắn: [placeholder]"},
-{id:"p3",name:"Flavor 3 (đặt tên)",flavor:"Hương vị: [placeholder]",size:"[placeholder] ml",price:0,desc:"Mô tả ngắn: [placeholder]"}];
-/* Giá mẫu để thử giỏ hàng, THAY BẰNG GIÁ THẬT */
-const DEMO=[45000,49000,52000];PRODUCTS.forEach((p,i)=>p.price=DEMO[i]);
+{id:"p1",name:"Cows Cóc Muối Ớt",flavor:"COLD BREW",size:"",price:65000,desc:"Cows Cóc Muối Ớt"},
+{id:"p2",name:"Cows Sữa",flavor:"COLD BREW",size:"",price:60000,desc:"Cows Sữa"},
+{id:"p3",name:"Cows Nhiệt Đới",flavor:"COLD BREW",size:"",price:65000,desc:"Cows Nhiệt Đới"}];
 const FAQ=[["Cold Brew là gì?","Cold Brew là cà phê được ủ với nước lạnh. Công thức và thông tin chi tiết của COWS sẽ được cập nhật sớm nhé."],["Bảo quản cà phê như thế nào?","Thông tin bảo quản đang được COWS cập nhật. Vui lòng xem hướng dẫn trên bao bì khi sản phẩm có thông tin chính thức."],["Cà phê dùng được trong bao lâu?","Hạn sử dụng sẽ được công bố theo thông tin chính thức trên bao bì sản phẩm."],["Cà phê có đường không?","Thông tin thành phần của từng sản phẩm sẽ được cập nhật trong phần mô tả chi tiết."],["Làm sao để đặt hàng?","Chọn sản phẩm bạn thích, thêm vào giỏ và điền thông tin ở bước đặt hàng. Lưu ý: website hiện chưa kết nối hệ thống nhận đơn."],["COWS có giao hàng không?","Khu vực giao hàng và phí vận chuyển sẽ được cập nhật khi hệ thống đặt hàng chính thức hoạt động."]];
 const $=s=>document.querySelector(s),fm=n=>n.toLocaleString("vi-VN")+"đ";
 renderDeliveryDates();
@@ -302,13 +301,36 @@ else if(t.hasAttribute("data-close")||t.id==="ov")closeAll();
 else if(t.tagName==="A"&&t.closest("#menu"))$("#menu").classList.remove("open")});
 $("#ov").onclick=closeAll;document.addEventListener("keydown",e=>e.key==="Escape"&&closeAll());
 $("#burger").onclick=e=>{const o=$("#menu").classList.toggle("open");e.target.setAttribute("aria-expanded",o)};
+let orderSending=false;
+window.addEventListener("message",e=>{
+ if(e.data&&e.data.type==="COWS_ORDER_RESULT"){
+  orderSending=false;
+  const submit=$("#form").querySelector("button[type=submit],button:not([type])");
+  if(submit){submit.disabled=false;submit.textContent="Xem lại đơn hàng"}
+  if(e.data.ok){$("#err").textContent="";$("#doneBody").insertAdjacentHTML("afterbegin",'<p class="warn">Đã gửi đơn thành công! COWS sẽ liên hệ xác nhận.</p>');cart=[];render();open("#done")}
+  else{$("#err").textContent=e.data.message||"Chưa gửi được đơn. Vui lòng thử lại."}
+ }
+});
+function submitOrderToBackend(payload){
+ if(!ORDER_ENDPOINT){$("#err").textContent="Hệ thống nhận đơn chưa được kích hoạt. Vui lòng liên hệ COWS qua email để đặt hàng.";return}
+ if(orderSending)return;orderSending=true;
+ const submit=$("#form").querySelector("button[type=submit],button:not([type])");
+ if(submit){submit.disabled=true;submit.textContent="Đang gửi đơn…"}
+ let frame=$("#cowsOrderFrame");if(!frame){frame=document.createElement("iframe");frame.name="cowsOrderFrame";frame.id="cowsOrderFrame";frame.hidden=true;document.body.appendChild(frame)}
+ const post=document.createElement("form");post.method="POST";post.action=ORDER_ENDPOINT;post.target="cowsOrderFrame";post.hidden=true;
+ const field=document.createElement("input");field.name="payload";field.value=JSON.stringify(payload);post.appendChild(field);document.body.appendChild(post);post.submit();post.remove();
+ setTimeout(()=>{if(orderSending){orderSending=false;if(submit){submit.disabled=false;submit.textContent="Xem lại đơn hàng"}$("#err").textContent="Chưa nhận được phản hồi từ hệ thống. Vui lòng kiểm tra email hoặc thử gửi lại sau."}},20000);
+}
 $("#form").onsubmit=e=>{e.preventDefault();const f=e.target;
-if(!cart.length){$("#err").textContent="Giỏ hàng đang trống.";return}
-const bad=[...f.querySelectorAll("[required]")].find(i=>!i.value.trim()||!i.checkValidity());
-if(bad){$("#err").textContent="Vui lòng kiểm tra lại: "+bad.previousElementSibling.textContent;bad.focus();return}
-$("#err").textContent="";const v=id=>$(id).value.replace(/[<>&]/g,"");
-$("#doneBody").innerHTML=`<p><b>${v("#f1")}</b><br>${v("#f2")} · ${v("#f3")}<br>${v("#f4")}<br>Ngày nhận hàng: ${deliveryDateText()}<br>${v("#f5")?"Ghi chú: "+v("#f5")+"<br>":""}Thanh toán: ${$("#f6").value}</p>`+cart.map(i=>`<div class="li"><span>${i.name} × ${i.q}</span><b>${fm(i.price*i.q)}</b></div>`).join("")+`<div class="tot"><span>Tổng cộng</span><span>${fm(total())}</span></div>`;
-open("#done")};
+ if(!cart.length){$("#err").textContent="Giỏ hàng đang trống.";return}
+ const bad=[...f.querySelectorAll("[required]")].find(i=>!i.value.trim()||!i.checkValidity());
+ if(bad){$("#err").textContent="Vui lòng kiểm tra lại: "+bad.previousElementSibling.textContent;bad.focus();return}
+ if(!selectedDeliveryDate){$("#err").textContent="Vui lòng chọn ngày nhận hàng.";return}
+ $("#err").textContent="";
+ const payload={customer:{name:$("#f1").value.trim(),phone:$("#f2").value.trim(),email:$("#f3").value.trim(),address:$("#f4").value.trim(),note:$("#f5").value.trim(),payment:$("#f6").value},deliveryDate:selectedDeliveryDate,items:cart.map(i=>({id:i.id,quantity:i.q})),source:"COWS website"};
+ $("#doneBody").innerHTML="<p><b>"+$("#f1").value+"</b><br>"+$("#f2").value+" · "+$("#f3").value+"<br>"+$("#f4").value+"<br>Ngày nhận hàng: "+deliveryDateText()+"</p>"+cart.map(i=>"<div class=\"li\"><span>"+i.name+" × "+i.q+"</span><b>"+fm(i.price*i.q)+"</b></div>").join("")+"<div class=\"tot\"><span>Tổng cộng</span><span>"+fm(total())+"</span></div>";
+ submitOrderToBackend(payload);
+};
 /* mascot */
 $("#bar").onclick=()=>open("#cart");const calm=matchMedia("(prefers-reduced-motion:reduce)").matches;
 if(matchMedia("(pointer:fine)").matches&&!calm){const m=document.querySelector(".mascot");document.addEventListener("mousemove",e=>{const r=m.getBoundingClientRect();if(r.bottom<0||r.top>innerHeight)return;const dx=(e.clientX-r.left-r.width/2)/innerWidth,dy=(e.clientY-r.top-r.height/2)/innerHeight;m.style.setProperty("--tx",dx*30+"px");m.style.setProperty("--ty",dy*20+"px");m.style.setProperty("--rot",dx*10+"deg")})}
