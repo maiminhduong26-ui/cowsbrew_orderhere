@@ -246,7 +246,6 @@ function renderDeliveryDates(){
  $("#deliveryNote").innerHTML="Ngày nhận bạn chọn: <strong>"+weekdayVi[chosen.getUTCDay()]+", "+dateLabel(chosen)+"</strong>. Chú bò sẽ chuẩn bị đơn trước ngày này 2 ngày nhé.";
 }
 function deliveryDateText(){const d=dateFromKey(selectedDeliveryDate);return weekdayVi[d.getUTCDay()]+", "+dateLabel(d)+"/"+d.getUTCFullYear()}
-renderDeliveryDates();
 
 const PRODUCTS=[
 {id:"p1",name:"Original Cold Brew",flavor:"Hương vị: [placeholder]",size:"[placeholder] ml",price:0,desc:"Mô tả ngắn: [placeholder]"},
@@ -256,6 +255,7 @@ const PRODUCTS=[
 const DEMO=[45000,49000,52000];PRODUCTS.forEach((p,i)=>p.price=DEMO[i]);
 const FAQ=[["Cold Brew là gì?","Cold Brew là cà phê được ủ với nước lạnh. Công thức và thông tin chi tiết của COWS sẽ được cập nhật sớm nhé."],["Bảo quản cà phê như thế nào?","Thông tin bảo quản đang được COWS cập nhật. Vui lòng xem hướng dẫn trên bao bì khi sản phẩm có thông tin chính thức."],["Cà phê dùng được trong bao lâu?","Hạn sử dụng sẽ được công bố theo thông tin chính thức trên bao bì sản phẩm."],["Cà phê có đường không?","Thông tin thành phần của từng sản phẩm sẽ được cập nhật trong phần mô tả chi tiết."],["Làm sao để đặt hàng?","Chọn sản phẩm bạn thích, thêm vào giỏ và điền thông tin ở bước đặt hàng. Lưu ý: website hiện chưa kết nối hệ thống nhận đơn."],["COWS có giao hàng không?","Khu vực giao hàng và phí vận chuyển sẽ được cập nhật khi hệ thống đặt hàng chính thức hoạt động."]];
 const $=s=>document.querySelector(s),fm=n=>n.toLocaleString("vi-VN")+"đ";
+renderDeliveryDates();
 const QUOTES=["Mooo.","Uống nước trước nha. Rồi hẵng tới cà phê.","Tui cũng chưa hiểu lắm.","Cold Brew là sự kiên nhẫn được đóng chai.","Bạn đang làm tốt đó. Chắc vậy.","Thử bình tĩnh một xíu xem?","Mooo. (Dịch ra vẫn là mooo.)"];
 let cart=[];try{cart=JSON.parse(localStorage.getItem("cows")||"[]")}catch(e){}
 const save=()=>{try{localStorage.setItem("cows",JSON.stringify(cart))}catch(e){}};
